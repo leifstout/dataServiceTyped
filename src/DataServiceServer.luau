@@ -72,6 +72,7 @@ type MessageData = { key: string, data: { any } }
 local DataServiceServer = {
 	_profiles = {} :: any,
 	_loadingPlayers = {} :: { [Player]: boolean },
+	_resettingPlayers = {} :: { [Player]: boolean },
 	_waitSignals = {} :: { [Player]: Signal.Signal<any> },
 	_removalFunctions = {} :: { (player: Player, data: any) -> () },
 	_globalCallbacks = {} :: { [string]: (player: Player, { any }) -> boolean? },
@@ -152,7 +153,9 @@ end
 ]=]
 function DataServiceServer.resetData(self: DataServiceServer<any>, player: Player): ()
 	local index = self:_getProfileKey(player.UserId)
+	self._resettingPlayers[player] = true
 	self:_playerRemoving(player)
+	self._resettingPlayers[player] = nil
 	self.playerStore:RemoveAsync(index)
 	player:Kick("Your data has been reset. Please rejoin.")
 end
@@ -187,7 +190,9 @@ function DataServiceServer:_playerAdded(player: Player)
 	profile:Reconcile()
 	profile.OnSessionEnd:Connect(function()
 		self._profiles[player] = nil
-		player:Kick(`Profile session end - Please rejoin`)
+		if not self._resettingPlayers[player] then -- resetData kicks with its own message
+			player:Kick(`Profile session end - Please rejoin`)
+		end
 	end)
 
 	if not player:IsDescendantOf(Players) then
