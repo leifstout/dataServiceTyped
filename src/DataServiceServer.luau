@@ -112,8 +112,9 @@ function DataServiceServer:init()
 	assert(self.options, "DataServiceServer has not been configured.")
 	assert(not self.playerStore, "DataServiceServer has already been initialized.")
 	self.networker = Networker.server.new("DataService", self, {})
-	self.playerStore =
+	local playerStore =
 		ProfileStore.New(self.options.profileStoreIndex or DEFAULT_PROFILE_STORE_INDEX, self.options.template)
+	self.playerStore = if self.options.useMock then playerStore.Mock else playerStore
 
 	Players.PlayerAdded:Connect(function(player: Player)
 		self:_playerAdded(player)
@@ -170,9 +171,8 @@ function DataServiceServer:_playerAdded(player: Player)
 		self.playerStore:RemoveAsync(index)
 	end
 
-	local profile = if self.options.useMock
-		then self.playerStore.Mock:StartSessionAsync(index, storeCancel(player))
-		elseif self.options.viewedUserId or self.options.dontSave then self.playerStore:GetAsync(index)
+	local profile = if not self.options.useMock and (self.options.viewedUserId or self.options.dontSave)
+		then self.playerStore:GetAsync(index)
 		else self.playerStore:StartSessionAsync(index, storeCancel(player))
 	self._loadingPlayers[player] = nil
 
